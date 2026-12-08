@@ -1,6 +1,6 @@
-// Timing.h - turns live skill data into the one number the timer needs:
-// milliseconds from key-down to key-up. Everything is derived from the game's
-// own evaluated values, so attack-speed changes move the release with them.
+// Timing.h - turns live skill data into the numbers the timer needs.
+// Everything is derived from the game's own evaluated values, so attack-speed
+// changes move the release with them.
 #pragma once
 
 #include "../Settings.h"
@@ -15,12 +15,20 @@ struct SkillTiming {
     bool fromSkill = false; // attackMs came from a live skill stat
 };
 
-// input values already resolved by Game::Read (stat or configured fallback):
-//   attackMs      live attack time (0 when missing)
-//   channelPct    live or configured "channel end as % of attack time"
-//   minChannelMs  live or configured minimum channel time
-//   windowPct     live or configured window as % of attack time (0 = flat)
-//   windowMs      live or configured flat window length
+// Channel end for one attack time: attackMs * channelPct / 100, never below
+// minChannelMs, clamped to the plugin's sane range. 0 when attackMs is unknown.
+int ChannelMsFor(int attackMs, int channelPct, int minChannelMs);
+
+// Perfect-window length: attackMs * windowPct / 100 when windowPct > 0,
+// otherwise the flat windowMs. 0 is allowed (release exactly at the channel end).
+int WindowMsFor(int attackMs, int windowPct, int windowMs);
+
+// Release moment inside the channel: channel end minus half the window, plus
+// the user offset. Half a window of margin on both edges survives a frame of
+// jitter, which is the whole point of aiming at the middle.
+int ReleaseMsFor(int channelMs, int windowMs, int offsetMs);
+
+// input values already resolved by Game::Read (stat or configured fallback).
 SkillTiming ComputeTiming(const Settings& settings, int attackMs, int channelPct,
                           int minChannelMs, int windowPct, int windowMs);
 

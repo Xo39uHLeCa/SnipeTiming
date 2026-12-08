@@ -25,11 +25,26 @@ inline const char* T(const char* en, const char* ru) { return Text::T(en, ru); }
 const char* PhaseText(Phase phase) {
     switch (phase) {
         case Phase::Idle:     return T("idle", "ожидание");
-        case Phase::Holding:  return T("holding", "удержание");
+        case Phase::Waiting:  return T("waiting for the charge", "ждём анимацию заряда");
+        case Phase::Charging: return T("charging", "заряд");
         case Phase::Released: return T("released", "отпущено");
         case Phase::Aborted:  return T("aborted", "отменено");
     }
     return T("idle", "ожидание");
+}
+
+const char* AbortTextUi(AbortReason reason) {
+    switch (reason) {
+        case AbortReason::None:        return T("none", "нет");
+        case AbortReason::KeyUp:       return T("key released", "клавиша отпущена");
+        case AbortReason::GatesLost:   return T("game gates changed", "условия игры изменились");
+        case AbortReason::Disabled:    return T("disabled", "выключено");
+        case AbortReason::NoCharge:    return T("the charge never started", "заряд не начался");
+        case AbortReason::ChargeEnded: return T("the channel ended", "канал закончился");
+        case AbortReason::Stalled:     return T("timer stalled", "таймер завис");
+        case AbortReason::Timeout:     return T("timeout", "таймаут");
+    }
+    return T("none", "нет");
 }
 
 std::string FormatMs(int ms) {
@@ -144,10 +159,12 @@ void SnipeTimingPlugin::DrawMainCard() {
 void SnipeTimingPlugin::DrawTimingCard() {
     PluginUi::BeginCard("##timing");
     PluginUi::Heading(ICON_FA_STOPWATCH, T("Channel model", "Модель канала"),
-                      T("The release moment is computed from the skill's live attack time every frame.\n"
-                        "Snipe's data: channel ends at 133% of attack time, window is the last 33%.",
-                        "Момент отпускания считается из живой скорости атаки скилла каждый кадр.\n"
-                        "Данные Snipe: канал заканчивается на 133% времени атаки, окно — последние 33%."));
+                      T("The clock starts at the charge animation and follows the skill's live\n"
+                        "attack time for the whole channel. Snipe's data: channel ends at 133% of\n"
+                        "attack time, the perfect window is the last 33%.",
+                        "Отсчёт идёт от анимации заряда и следует за живой скоростью атаки скилла\n"
+                        "весь канал. Данные Snipe: канал заканчивается на 133% времени атаки,\n"
+                        "окно идеального тайминга — последние 33%."));
 
     if (m_snipe.found) {
         char line[256];
@@ -162,6 +179,27 @@ void SnipeTimingPlugin::DrawTimingCard() {
     } else {
         PluginUi::Hint(T("Snipe not found yet: bind the key while the skill is socketed.",
                          "Snipe пока не найден: привяжи клавишу, когда скилл вставлен."));
+    }
+
+    if (PluginUi::Check(T("Start at the charge animation", "Старт от анимации заряда"), "anchorCharge",
+                        &m_settings.anchorCharge,
+                        T("Start the clock when SnipeChannel appears, not when the key goes down.\n"
+                          "A Snipe queued behind another attack then starts its window from its own\n"
+                          "first frame instead of from the earlier press. Off uses the press time.",
+                          "Считать время от появления SnipeChannel, а не от нажатия клавиши. Snipe,\n"
+                          "поставленный в очередь после другой атаки, тогда считается от своего первого\n"
+                          "кадра, а не от раннего нажатия. Выключено — отсчёт от нажатия."))) {
+        MarkDirty();
+    }
+    if (PluginUi::Check(T("Follow live attack speed", "Следить за живой скоростью атаки"), "trackLive",
+                        &m_settings.trackLive,
+                        T("Keep reading the attack time while the channel runs. A chill, a curse or a\n"
+                          "buff that changes it mid-channel moves the release with the animation\n"
+                          "instead of leaving it at the value from the first frame.",
+                          "Продолжать читать время атаки во время канала. Chill, проклятие или бафф,\n"
+                          "изменившие его посреди канала, сдвигают отпускание вместе с анимацией,\n"
+                          "а не оставляют его на значении первого кадра."))) {
+        MarkDirty();
     }
 
     const char* channelLabel = T("Channel end, % of attack", "Конец канала, % атаки");
@@ -325,9 +363,22 @@ void SnipeTimingPlugin::DrawDiagnosticsCard() {
                   "Анимация: %s (id %d, флаги 0x%X)"),
                 m_snipe.animation.empty() ? T("(empty)", "(пусто)") : m_snipe.animation.c_str(),
                 m_snipe.animationId, m_snipe.actionFlags);
-    ImGui::Text(T("Timer: %s    target: %d ms    last hold: %d ms",
-                  "Таймер: %s    цель: %d мс    последнее удержание: %d мс"),
-                PhaseText(m_timer.GetPhase()), m_timing.releaseMs, m_timer.LastHoldMs());
+    ImGui::Text(T("Timer: %s    target: %d ms    last hold: %d ms (charge %d ms)",
+                  "Таймер: %s    цель: %d мс    последнее удержание: %d мс (заряд %d мс)"),
+                PhaseText(m_timer.GetPhase()),
+                m_timer.TargetMs() > 0 ? m_timer.TargetMs() : m_timing.releaseMs,
+                m_timer.LastHoldMs(), m_timer.LastChargeMs());
+    if (m_timer.GetPhase() == Phase::Charging) {
+        const uint64_t now = NowMs();
+        ImGui::Text(T("Charge: %d ms in, %d ms left    attack: %d ms at start, %d ms now    progress %d%%",
+                      "Заряд: %d мс прошло, %d мс осталось    атака: %d мс на старте, %d мс сейчас    прогресс %d%%"),
+                    m_timer.ChargeElapsedMs(now), m_timer.RemainingMs(now),
+                    m_timer.AnchorAttackMs(), m_timer.LiveAttackMs(),
+                    m_timer.ProgressPermille(now) / 10);
+    }
+    if (m_timer.GetPhase() == Phase::Aborted)
+        ImGui::Text(T("Abort reason: %s", "Причина отмены: %s"),
+                    AbortTextUi(m_timer.GetAbortReason()));
     ImGui::Text(T("Last release: %s    perfect %d / miss %d",
                   "Последнее отпускание: %s    идеально %d / мимо %d"),
                 m_lastResult == ReleaseResult::Perfect ? T("perfect", "идеально")

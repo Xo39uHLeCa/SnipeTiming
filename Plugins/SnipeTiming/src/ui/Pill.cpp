@@ -1,5 +1,6 @@
-// Pill.cpp - the in-game status pill: charge progress, the release and the
-// game's own perfect/miss confirmation. Display only; it never captures input.
+// Pill.cpp - the in-game status pill: waiting for the charge, charge progress,
+// the release and the game's own perfect/miss confirmation. Display only; it
+// never captures input.
 #include "../SnipeTimingPlugin.h"
 
 #include "../Clock.h"
@@ -35,11 +36,11 @@ void SnipeTimingPlugin::DrawUI() {
 
     const uint64_t now = NowMs();
     const Phase phase = m_timer.GetPhase();
-    const bool holding = phase == Phase::Holding;
+    const bool active = phase == Phase::Waiting || phase == Phase::Charging;
     const bool resultFlash = now < m_resultFlashUntil;
-    const bool released = (phase == Phase::Released || phase == Phase::Idle) &&
+    const bool released = !active && (phase == Phase::Released || phase == Phase::Idle) &&
                           (now < m_releaseFlashUntil || resultFlash);
-    if (!holding && !released) return;
+    if (!active && !released) return;
 
     PluginSDK::ScreenSize screen = ctx()->Game.GetScreenSize();
     float width = screen.Width;
@@ -61,12 +62,21 @@ void SnipeTimingPlugin::DrawUI() {
     char value[96];
     float progress = 0.0f;
 
-    if (holding) {
+    if (phase == Phase::Waiting) {
+        // The key is down but the channel has not started yet: a queued Snipe
+        // waits for the previous action to finish, and the clock starts only
+        // when the animation does.
+        accent = IM_COL32(140, 190, 235, 255);
+        const int waited = static_cast<int>(now - m_timer.PressedAtMs());
+        std::snprintf(value, sizeof(value), "%s  %d ms", T("WAIT", "ЖДЁМ"), (std::max)(0, waited));
+    } else if (phase == Phase::Charging) {
         const int permille = m_timer.ProgressPermille(now);
         progress = permille < 0 ? 0.0f : static_cast<float>(permille) / 1000.0f;
-        const int target = (std::max)(m_timing.releaseMs, 1);
-        const int remaining = (std::max)(0, target - static_cast<int>(now - m_timer.PressedAtMs()));
-        std::snprintf(value, sizeof(value), "%d ms", remaining);
+        const int remaining = m_timer.RemainingMs(now);
+        if (remaining >= 0)
+            std::snprintf(value, sizeof(value), "%d ms", remaining);
+        else
+            std::snprintf(value, sizeof(value), "%s", T("CHARGING", "ЗАРЯД"));
     } else if (resultFlash) {
         const bool perfect = m_lastResult == ReleaseResult::Perfect;
         accent = perfect ? IM_COL32(80, 220, 120, 255) : IM_COL32(235, 90, 90, 255);
@@ -81,7 +91,7 @@ void SnipeTimingPlugin::DrawUI() {
     }
 
     float alpha = 1.0f;
-    if (!holding) {
+    if (!active) {
         const uint64_t until = resultFlash ? m_resultFlashUntil : m_releaseFlashUntil;
         const uint64_t span = resultFlash ? 900 : 700;
         if (until > now && until - now < span)

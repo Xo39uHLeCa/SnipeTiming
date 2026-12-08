@@ -49,7 +49,8 @@ bool SnipeProbe::Start(const std::filesystem::path& pluginDir) {
     m_out << "now_ms,rel_ms,phase,event,keydown,found,canuse,stage,size,uses,slot,"
              "attack_ms,release_ms,channel_pct,min_channel_ms,window_pct,window_ms,"
              "anim,anim_id,anim_match,flags,using_ability,"
-             "stats,buffs\n";
+             "charge_ms,units_permille,anchor_attack,abort,"
+             "stats\n";
     return true;
 }
 
@@ -61,7 +62,8 @@ void SnipeProbe::Stop() {
 }
 
 void SnipeProbe::Row(uint64_t nowMs, uint64_t relMs, const SnipeSnapshot& s,
-                     int releaseMs, bool keyDown, const char* phase, const char* event) {
+                     int releaseMs, bool keyDown, const char* phase, const char* event,
+                     int chargeMs, int unitsPermille, int anchorAttack, const char* abort) {
     if (!m_out.is_open()) return;
 
     std::ostringstream stats;
@@ -80,7 +82,8 @@ void SnipeProbe::Row(uint64_t nowMs, uint64_t relMs, const SnipeSnapshot& s,
           << s.minChannelMs << ',' << s.windowPct << ',' << s.windowMs << ','
           << Sanitize(s.animation) << ',' << s.animationId << ','
           << (s.chargeAnim ? 1 : 0) << ',' << s.actionFlags << ','
-          << (s.usingAbility ? 1 : 0) << ',' << stats.str() << '\n';
+          << (s.usingAbility ? 1 : 0) << ',' << chargeMs << ',' << unitsPermille << ','
+          << anchorAttack << ',' << (abort ? abort : "") << ',' << stats.str() << '\n';
 
     ++m_rows;
     if (m_rows % 64 == 0) m_out.flush();

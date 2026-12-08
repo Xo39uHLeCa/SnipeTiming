@@ -32,6 +32,10 @@ struct Settings {
     int fixedHoldMs = 1700;           // used only when no live attack time exists
     int offsetMs = 0;                 // fine tune, applied last
 
+    // ---- Live tracking -----------------------------------------------------
+    bool anchorCharge = true;         // start the clock at the charge animation, not the key
+    bool trackLive = true;            // follow attack-speed changes during the channel
+
     // ---- Filters ----------------------------------------------------------
     bool requireSnipe = true;         // only act when the Snipe skill is on the player
     std::string chargeAnim = "snipe"; // charge animation search text (case-insensitive)

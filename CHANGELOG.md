@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.1.0 - 2026-12-09
+
+- The clock now starts at the first `SnipeChannel` frame instead of the key
+  press. A Snipe queued behind another attack or cast is timed from its own
+  start, not from the earlier press.
+- The live attack time is integrated for the whole channel, so a chill, a curse
+  or a buff that changes the attack rate mid-channel moves the release with the
+  animation. Toggle: **Follow live attack speed**.
+- New **Start at the charge animation** toggle for the anchor behaviour.
+- New abort reasons (key released, gates changed, no charge, channel ended,
+  stalled, timeout) shown in diagnostics and written to the probe.
+- The status pill shows **WAIT** while the key is held but the channel has not
+  begun, then the charge countdown.
+- The probe records `charge_ms`, `units_permille`, `anchor_attack` and the
+  abort reason next to the live values.
+- Settings file version 4; v3 files keep working and adopt the new defaults.
+
 ## 2.0.0 - 2026-12-08
 
 - Reworked from a learned/fixed hold to the game's own live skill data:

@@ -12,6 +12,26 @@ int ClampInt(int value, int lo, int hi) {
 
 }  // namespace
 
+int ChannelMsFor(int attackMs, int channelPct, int minChannelMs) {
+    if (attackMs <= 0) return 0;
+    const int pct = channelPct > 0 ? channelPct : 133;
+    const int floorMs = minChannelMs >= 0 ? minChannelMs : 300;
+    const long long scaled = static_cast<long long>(attackMs) * pct / 100;
+    const int channel = static_cast<int>((std::max)(scaled, static_cast<long long>(floorMs)));
+    return ClampInt(channel, kHoldMinMs, kHoldMaxMs);
+}
+
+int WindowMsFor(int attackMs, int windowPct, int windowMs) {
+    if (windowPct > 0 && attackMs > 0)
+        return ClampInt(static_cast<int>(static_cast<long long>(attackMs) * windowPct / 100), 0, 3000);
+    return ClampInt(windowMs, 0, 3000);
+}
+
+int ReleaseMsFor(int channelMs, int windowMs, int offsetMs) {
+    const int release = channelMs - windowMs / 2 + offsetMs;
+    return ClampInt(release, kHoldMinMs, kHoldMaxMs);
+}
+
 SkillTiming ComputeTiming(const Settings& settings, int attackMs, int channelPct,
                           int minChannelMs, int windowPct, int windowMs) {
     SkillTiming out;
@@ -27,19 +47,13 @@ SkillTiming ComputeTiming(const Settings& settings, int attackMs, int channelPct
 
     const int pct = channelPct > 0 ? channelPct : settings.channelPct;
     const int floorMs = minChannelMs >= 0 ? minChannelMs : settings.minChannelMs;
-    const long long scaled = static_cast<long long>(attackMs) * pct / 100;
-    out.channelMs = static_cast<int>((std::max)(scaled, static_cast<long long>(floorMs)));
-    out.channelMs = ClampInt(out.channelMs, kHoldMinMs, kHoldMaxMs);
+    out.channelMs = ChannelMsFor(attackMs, pct, floorMs);
 
     const int wpct = windowPct > 0 ? windowPct : settings.windowPct;
     const int flat = windowMs > 0 ? windowMs : settings.windowMs;
-    out.windowMs = wpct > 0 ? static_cast<int>(static_cast<long long>(attackMs) * wpct / 100) : flat;
-    out.windowMs = ClampInt(out.windowMs, 0, out.channelMs);
+    out.windowMs = ClampInt(WindowMsFor(attackMs, wpct, flat), 0, out.channelMs);
 
-    // Mid-window is the safest point: it survives a frame of timing jitter on
-    // either edge. The offset then shifts it for measured input latency.
-    const int release = out.channelMs - out.windowMs / 2 + settings.offsetMs;
-    out.releaseMs = ClampInt(release, kHoldMinMs, kHoldMaxMs);
+    out.releaseMs = ReleaseMsFor(out.channelMs, out.windowMs, settings.offsetMs);
     return out;
 }
 

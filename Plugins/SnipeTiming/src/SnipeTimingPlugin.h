@@ -55,6 +55,7 @@ private:
     bool m_dirty = false;
 
     ReleaseTimer m_timer;
+    Phase m_prevPhase = Phase::Idle;
     Game::SnipeSnapshot m_snipe;
     SkillTiming m_timing;
     uint64_t m_snipeAt = 0;

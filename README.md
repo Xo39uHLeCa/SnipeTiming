@@ -1,6 +1,6 @@
 # Snipe Timing
 
-Current version: **2.0.0**
+Current version: **2.1.0**
 
 Requires POEFixer with **Plugin SDK v6** (current builds; older hosts show a
 notice instead of loading it).
@@ -14,15 +14,20 @@ No calibration, no learned delays, no inputs of its own besides the release.
 ## What it does
 
 - **One release per press.** The press, the aim and the movement are yours.
-- **Follows your attack speed.** Every frame it reads the skill's own evaluated
-  attack time and channel numbers from the game, so the release moves with your
-  gear, gems and buffs.
+- **Starts on the animation, not the key.** If Snipe is queued behind another
+  attack or a cast, the channel begins only after that action finishes. The
+  clock starts at the first `SnipeChannel` frame, so the window is never
+  measured from the earlier key press.
+- **Follows attack speed in real time.** While the channel runs, every frame's
+  attack time is integrated into the progress. A chill, a curse or a buff that
+  changes the rate mid-channel moves the release with the animation.
 - **Confirms the result.** After the release the game plays
   `SnipeChannelEndPerfect` for a perfect shot or `SnipeChannelEnd` for a miss.
   The in-game pill shows **PERFECT** / **MISS**, and the diagnostics card keeps
   the counts.
 - **Fails closed.** It only acts while the game is foreground and the Snipe
-  skill is on the player; it stops if the charge never starts.
+  skill is on the player; if the channel never starts, ends early, or the game
+  loses focus, nothing is sent.
 - **Keyboard auto-repeat guard.** A low-level hook drops the OS repeat of the
   bound key, so the injected release is not read as a new press while you still
   hold the key. Mouse buttons never repeat and ignore this.
@@ -45,11 +50,20 @@ The perfect window is the last third of the channel:
 `[attack time ... 133% of attack time]`. The plugin releases in the middle of
 it, which leaves margin on both edges for input and frame jitter: with the
 1389 ms attack time above, the channel ends at 1847 ms and the release goes out
-at 1618 ms. The stat ids live in `config/settings.json`; if a patch moves them,
-one probe run finds the new ones and editing the JSON is enough.
+at 1618 ms **from the first animation frame**.
 
-A probe run against the current build (15 releases) produced 14 confirmed
-perfect shots, 0 misses and 1 aborted on a focus change.
+While the channel plays, the plugin keeps the release moment as a fraction of
+the channel and advances it with the live attack time. Doubling the attack time
+mid-channel (a heavy chill, for example) halves the rate at which that fraction
+advances, so the release moves later exactly as far as the animation does. With
+**Follow live attack speed** off, the first frame's value is used for the whole
+channel.
+
+The stat ids live in `config/settings.json`; if a patch moves them, one probe
+run finds the new ones and editing the JSON is enough.
+
+A probe run against the 2.0.0 build (15 releases, key-down anchoring) produced
+14 confirmed perfect shots, 0 misses and 1 aborted on a focus change.
 
 ## Install
 
@@ -72,6 +86,8 @@ The tab exposes the values you normally touch; everything below is also in
 |---|---|---|
 | `enabled` | true | Master switch. |
 | `bindVk` | 0 | Windows virtual-key code of the Snipe key (`0x02` = right mouse). |
+| `anchorCharge` | true | Start the clock at the charge animation, not at the key press. |
+| `trackLive` | true | Follow attack-speed changes while the channel runs. |
 | `channelPct` | 133 | Channel end as % of attack time. |
 | `minChannelMs` | 300 | Minimum channel time. |
 | `windowPct` | 33 | Perfect window as % of attack time (`0` = use `windowMs`). |
@@ -93,13 +109,19 @@ The tab exposes the values you normally touch; everything below is also in
 ### Tuning
 
 - Release slightly early or late: change **Fine tune** first.
-- The diagnostics card shows the live attack time, channel and computed release.
-  If attack time is 0, the game has not evaluated the skill yet; use the skill
-  once or select it in the character panel.
+- If Snipe was queued behind another action and the release came too early,
+  check that **Start at the charge animation** is on. The pill shows **WAIT**
+  while the key is held and the channel has not begun yet.
+- If a slow applied mid-channel still misses late, try **Follow live attack
+  speed** off: that pins the release to the first frame's attack time, which is
+  what the game does if it bakes the channel length at the start.
+- The diagnostics card shows the live attack time, the attack time captured at
+  the charge start, the integrated progress and the abort reason.
 - **Probe** writes `config/probe-YYYYMMDD-HHMMSS-mmm.csv`, one row per frame:
-  `rel_ms`, `stage`, `size`, the animation name/id, the action flags, the computed
-  release and every evaluated skill stat as `set:id=value`. Enable it after a
-  game patch to re-map the stat ids.
+  `rel_ms` (since the press), `charge_ms` (since the charge animation started),
+  `units_permille` (progress toward the release), `anchor_attack`, the live
+  `attack_ms`, the animation name/id, the action flags and every evaluated skill
+  stat as `set:id=value`. Enable it after a game patch to re-map the stat ids.
 
 ## Build from source
 
@@ -138,13 +160,14 @@ GitHub Actions builds every push and attaches the zip to a published release
 
 - **Nothing happens** - the plugin must be enabled, the key bound, the game in
   the foreground, and the Snipe skill on the player. The diagnostics card shows
-  each gate.
+  each gate and the abort reason.
 - **Released early / late** - check the live numbers in diagnostics; adjust
   **Fine tune**, or the channel/window percentages if the game changed them.
+- **The pill stays on WAIT** - the channel animation is not being matched. The
+  search text defaults to `snipe`; use **Use current animation** while the
+  skill is charging to capture the exact name.
 - **A new charge starts after the release** - keep **Block keyboard auto-repeat**
   on for keyboard binds, or bind Snipe to a mouse button.
-- **The skill is not detected** - clear or change **Search text**; the internal
-  name is `Snipe`.
 - **After a game patch** - enable the probe, make a few shots, and re-map the
   stat ids in `config/settings.json` (see the table above).
 
@@ -164,11 +187,15 @@ Licensed under the GNU General Public License v3.0 - see [LICENSE](LICENSE).
 
 - Без обучения и калибровки: момент считается из живых статов скилла
   (время атаки `20750`, конец канала 133% `20314`, окно `18370`).
-- Окно - последняя треть канала `[время атаки ... 133% времени атаки]`,
-  отпускание ставится в середину.
+- Отсчёт начинается с первого кадра анимации `SnipeChannel`, а не с нажатия
+  клавиши. Если Snipe встал в очередь после другой атаки или каста, окно
+  считается от его собственного начала.
+- Во время канала скорость атаки читается каждый кадр: chill, проклятие или бафф,
+  изменившие её посреди канала, сдвигают отпускание вместе с анимацией.
 - После каждого выстрела игра показывает `SnipeChannelEndPerfect` или
   `SnipeChannelEnd`; плагин выводит **PERFECT** / **MISS** и ведёт счётчики.
-- Защита от автоповтора клавиатуры; для мыши не нужна.
+- Если канал не начался, оборвался или игра потеряла фокус, ничего не
+  отправляется (fail closed).
 
 ### Установка
 
@@ -180,15 +207,15 @@ Licensed under the GNU General Public License v3.0 - see [LICENSE](LICENSE).
 
 ### Настройки
 
-Основное - на вкладке плагина: клавиша, **Fine tune**, фильтры, индикатор,
-проба. Всё лежит в `Plugins\SnipeTiming\config\settings.json` и правится
-текстом.
+Основное — на вкладке плагина: клавиша, **Fine tune**, **Start at the charge
+animation**, **Follow live attack speed**, фильтры, индикатор, проба.
+Всё лежит в `Plugins\SnipeTiming\config\settings.json` и правится текстом.
 
 ### Сборка
 
 Нужен Visual Studio с нагрузкой **Desktop development with C++**.
 Запусти `build.cmd` или собери `SnipeTiming.sln` в **Release | x64**.
 DLL появится в `x64\Release\Plugins\SnipeTiming\SnipeTiming.dll`.
-`package.ps1` соберёт `dist\SnipeTiming-<версия>.zip` для релиза.
+`package.ps1` соберёт `dist\SnipeTiming.zip` для релиза.
 
 Лицензия: GNU GPL v3.0.

@@ -39,6 +39,9 @@ bool Settings::Load(const std::filesystem::path& pluginDir) {
         fixedHoldMs = ClampInt(j.value("fixedHoldMs", fixedHoldMs), kHoldMinMs, kHoldMaxMs);
         offsetMs = ClampInt(j.value("offsetMs", offsetMs), kOffsetMinMs, kOffsetMaxMs);
 
+        anchorCharge = j.value("anchorCharge", anchorCharge);
+        trackLive = j.value("trackLive", trackLive);
+
         requireSnipe = j.value("requireSnipe", requireSnipe);
         chargeAnim = j.value("chargeAnim", chargeAnim);
         if (chargeAnim.size() > 48) chargeAnim.resize(48);
@@ -54,6 +57,8 @@ bool Settings::Load(const std::filesystem::path& pluginDir) {
         statIdWindowMs = ClampInt(j.value("statIdWindowMs", statIdWindowMs), 0, 100000);
         statIdWindowPct = ClampInt(j.value("statIdWindowPct", statIdWindowPct), 0, 100000);
 
+        // v4: the clock now starts at the charge animation and follows the live
+        // attack time. Both are on by default; a v3 file simply had no say.
         // v3: the probe mapped the live stat ids and the window turned out to
         // scale with attack time. Old files carry 0/short values; adopt the new
         // defaults for fields the user never touched.
@@ -77,7 +82,7 @@ bool Settings::Save(const std::filesystem::path& pluginDir) const {
     if (ec) return false;
 
     nlohmann::json j;
-    j["version"] = 3;
+    j["version"] = 4;
     j["enabled"] = enabled;
     j["bindVk"] = bindVk;
     j["channelPct"] = channelPct;
@@ -86,6 +91,8 @@ bool Settings::Save(const std::filesystem::path& pluginDir) const {
     j["windowMs"] = windowMs;
     j["fixedHoldMs"] = fixedHoldMs;
     j["offsetMs"] = offsetMs;
+    j["anchorCharge"] = anchorCharge;
+    j["trackLive"] = trackLive;
     j["requireSnipe"] = requireSnipe;
     j["chargeAnim"] = chargeAnim;
     j["blockRepeat"] = blockRepeat;

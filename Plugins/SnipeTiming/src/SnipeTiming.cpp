@@ -1,9 +1,11 @@
 // SnipeTiming.cpp - lifecycle and the per-frame state read.
 //
 // The player presses and holds the key Snipe is bound to. Every host frame the
-// plugin reads the skill's live attack time and channel numbers from the game,
-// computes where the perfect-timing window is, and sends only the release there.
-// It never synthesises a press.
+// plugin reads the live state, waits for the SnipeChannel animation to actually
+// start (a queued Snipe begins only after the previous action finishes), then
+// integrates the live attack time for the length of the channel and sends the
+// release in the middle of the game's perfect window. It never synthesises a
+// press.
 #include "SnipeTimingPlugin.h"
 
 #include "Clock.h"
@@ -27,6 +29,31 @@ std::string FormatMs(int ms) {
     char buffer[32];
     std::snprintf(buffer, sizeof(buffer), "%d ms", ms);
     return buffer;
+}
+
+const char* AbortText(AbortReason reason) {
+    switch (reason) {
+        case AbortReason::None:        return "none";
+        case AbortReason::KeyUp:       return "key_up";
+        case AbortReason::GatesLost:   return "gates_lost";
+        case AbortReason::Disabled:    return "disabled";
+        case AbortReason::NoCharge:    return "no_charge";
+        case AbortReason::ChargeEnded: return "charge_ended";
+        case AbortReason::Stalled:     return "stalled";
+        case AbortReason::Timeout:     return "timeout";
+    }
+    return "unknown";
+}
+
+const char* PhaseTag(Phase phase) {
+    switch (phase) {
+        case Phase::Idle:     return "idle";
+        case Phase::Waiting:  return "waiting";
+        case Phase::Charging: return "charging";
+        case Phase::Released: return "released";
+        case Phase::Aborted:  return "aborted";
+    }
+    return "idle";
 }
 
 }  // namespace
@@ -70,6 +97,7 @@ void SnipeTimingPlugin::OnEnable(bool isGameAttached) {
     m_loaded = true;
     m_dirty = false;
     m_timer.Reset();
+    m_prevPhase = Phase::Idle;
     m_snipe = {};
     m_timing = {};
     m_snipeAt = 0;
@@ -168,7 +196,8 @@ bool SnipeTimingPlugin::CanFireNow() const {
 }
 
 int SnipeTimingPlugin::CurrentTargetMs() const {
-    return m_timing.releaseMs;
+    const int anchored = m_timer.TargetMs();
+    return anchored > 0 ? anchored : m_timing.releaseMs;
 }
 
 void SnipeTimingPlugin::OnFrame() {
@@ -200,9 +229,13 @@ void SnipeTimingPlugin::OnFrame() {
     m_keyGuard.SetArmed(stable && m_settings.enabled);
 
     // A lingering SnipeChannelEnd/EndPerfect from the previous shot must not
-    // count as this press's charge: only SnipeChannel itself confirms it.
-    const bool chargeActive = m_snipe.usingAbility ||
-        (m_snipe.chargeAnim && !Game::ContainsNoCase(m_snipe.animation, "end"));
+    // count as this press's charge: only SnipeChannel itself confirms it. The
+    // start of the clock is the name match; the generic "using ability" flag
+    // only keeps the hold alive once the channel is already known.
+    const bool chargeStart = m_settings.chargeAnim.empty()
+        ? m_snipe.usingAbility
+        : (m_snipe.chargeAnim && !Game::ContainsNoCase(m_snipe.animation, "end"));
+    const bool chargeActive = chargeStart || m_snipe.usingAbility;
 
     TickInput input;
     input.nowMs = now;
@@ -210,10 +243,32 @@ void SnipeTimingPlugin::OnFrame() {
     input.armable = armable;
     input.autoRelease = autoRelease;
     input.canFire = CanFireNow();
+    input.chargeStart = chargeStart;
     input.chargeActive = chargeActive;
-    input.targetMs = CurrentTargetMs();
+    input.anchorCharge = m_settings.anchorCharge;
+    input.trackLive = m_settings.trackLive;
+    input.attackMs = m_snipe.attackMs;
+    input.channelPct = m_snipe.channelPct;
+    input.minChannelMs = m_snipe.minChannelMs;
+    input.windowPct = m_snipe.windowPct;
+    input.windowMs = m_snipe.windowMs;
+    input.offsetMs = m_settings.offsetMs;
+    input.fixedHoldMs = m_settings.fixedHoldMs;
 
     const TickResult result = m_timer.Tick(input);
+    const Phase phase = m_timer.GetPhase();
+    const bool abortedNow = phase == Phase::Aborted && m_prevPhase != Phase::Aborted;
+
+    if (result.chargeStarted) {
+        ctx()->Log.Debug(("Snipe Timing: charge started, target " +
+                          FormatMs(m_timer.TargetMs()) + " at attack " +
+                          FormatMs(m_timer.AnchorAttackMs())).c_str());
+    }
+    if (abortedNow) {
+        ctx()->Log.Debug(("Snipe Timing: aborted (" +
+                          std::string(AbortText(m_timer.GetAbortReason())) + ")").c_str());
+    }
+    m_prevPhase = phase;
 
     // Probe: one row per frame while held and during the tail. Opened on the
     // first press and kept open for the whole plugin session.
@@ -229,18 +284,16 @@ void SnipeTimingPlugin::OnFrame() {
         }
         if (m_probe.Active() && (keyDown || now < m_probeTailUntil)) {
             const uint64_t rel = m_probePressAt ? now - m_probePressAt : 0;
-            const char* phase = "idle";
-            switch (m_timer.GetPhase()) {
-                case Phase::Holding:  phase = "holding"; break;
-                case Phase::Released: phase = "released"; break;
-                case Phase::Aborted:  phase = "aborted"; break;
-                case Phase::Idle:     phase = keyDown ? "down" : "idle"; break;
-            }
             const char* event = "";
             if (keyDown && !m_prevKeyDown) event = "press";
+            else if (result.chargeStarted) event = "charge_start";
             else if (result.injectRelease) event = "release_injected";
+            else if (abortedNow) event = "abort";
             else if (!keyDown && m_prevKeyDown) event = "key_up";
-            m_probe.Row(now, rel, m_snipe, CurrentTargetMs(), keyDown, phase, event);
+            m_probe.Row(now, rel, m_snipe, CurrentTargetMs(), keyDown,
+                        PhaseTag(phase), event, m_timer.ChargeElapsedMs(now),
+                        m_timer.ProgressPermille(now), m_timer.AnchorAttackMs(),
+                        AbortText(m_timer.GetAbortReason()));
         }
     }
     m_prevKeyDown = keyDown;
@@ -255,7 +308,8 @@ void SnipeTimingPlugin::OnFrame() {
             m_pendingReleaseAt = now;
             m_releaseAnim = m_snipe.animation;
             m_lastResult = ReleaseResult::Unknown;
-            ctx()->Log.Debug(("Snipe Timing: released after " + FormatMs(m_timer.LastHoldMs())).c_str());
+            ctx()->Log.Debug(("Snipe Timing: released after " + FormatMs(m_timer.LastHoldMs()) +
+                              " (charge " + FormatMs(m_timer.LastChargeMs()) + ")").c_str());
         } else {
             m_lastError = error;
             m_errorAt = now;
