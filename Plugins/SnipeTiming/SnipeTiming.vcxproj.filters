@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="src">
+      <UniqueIdentifier>{A1B2C3D4-1111-4222-8333-444455556666}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\game">
+      <UniqueIdentifier>{A1B2C3D4-2222-4222-8333-444455556666}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\input">
+      <UniqueIdentifier>{A1B2C3D4-3333-4222-8333-444455556666}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\timing">
+      <UniqueIdentifier>{A1B2C3D4-4444-4222-8333-444455556666}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\ui">
+      <UniqueIdentifier>{A1B2C3D4-5555-4222-8333-444455556666}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="lib">
+      <UniqueIdentifier>{A1B2C3D4-6666-4222-8333-444455556666}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="sdk">
+      <UniqueIdentifier>{A1B2C3D4-7777-4222-8333-444455556666}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\SnipeTiming.cpp"><Filter>src</Filter></ClCompile>
+    <ClCompile Include="src\Settings.cpp"><Filter>src</Filter></ClCompile>
+    <ClCompile Include="src\game\SnipeReader.cpp"><Filter>src\game</Filter></ClCompile>
+    <ClCompile Include="src\game\SnipeProbe.cpp"><Filter>src\game</Filter></ClCompile>
+    <ClCompile Include="src\input\KeyGuard.cpp"><Filter>src\input</Filter></ClCompile>
+    <ClCompile Include="src\timing\Timing.cpp"><Filter>src\timing</Filter></ClCompile>
+    <ClCompile Include="src\timing\ReleaseTimer.cpp"><Filter>src\timing</Filter></ClCompile>
+    <ClCompile Include="src\ui\SettingsPanel.cpp"><Filter>src\ui</Filter></ClCompile>
+    <ClCompile Include="src\ui\Pill.cpp"><Filter>src\ui</Filter></ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\SnipeTimingPlugin.h"><Filter>src</Filter></ClInclude>
+    <ClInclude Include="src\Version.h"><Filter>src</Filter></ClInclude>
+    <ClInclude Include="src\Settings.h"><Filter>src</Filter></ClInclude>
+    <ClInclude Include="src\Clock.h"><Filter>src</Filter></ClInclude>
+    <ClInclude Include="src\Text.h"><Filter>src</Filter></ClInclude>
+    <ClInclude Include="src\game\SnipeReader.h"><Filter>src\game</Filter></ClInclude>
+    <ClInclude Include="src\game\SnipeProbe.h"><Filter>src\game</Filter></ClInclude>
+    <ClInclude Include="src\input\Win32Input.h"><Filter>src\input</Filter></ClInclude>
+    <ClInclude Include="src\input\KeyGuard.h"><Filter>src\input</Filter></ClInclude>
+    <ClInclude Include="src\timing\Timing.h"><Filter>src\timing</Filter></ClInclude>
+    <ClInclude Include="src\timing\ReleaseTimer.h"><Filter>src\timing</Filter></ClInclude>
+    <ClInclude Include="lib\nlohmann\json.hpp"><Filter>lib</Filter></ClInclude>
+    <ClInclude Include="..\..\POEFixer\plugin_sdk\PluginSDK.h"><Filter>sdk</Filter></ClInclude>
+    <ClInclude Include="..\..\POEFixer\plugin_sdk\PluginAbi.h"><Filter>sdk</Filter></ClInclude>
+    <ClInclude Include="..\..\POEFixer\plugin_sdk\PluginUi.h"><Filter>sdk</Filter></ClInclude>
+  </ItemGroup>
+</Project>

@@ -1,0 +1,24 @@
+# Build output (Visual Studio / MSBuild)
+x64/
+Release/
+Debug/
+bin/
+obj/
+.vs/
+*.user
+*.aps
+*.ipch
+*.VC.db
+
+# Built plugin and debug files
+*.dll
+*.pdb
+*.lib
+*.exp
+*.old.bin
+
+# Release packages
+dist/
+
+# Runtime settings and probe logs (written by the plugin)
+Plugins/SnipeTiming/config/

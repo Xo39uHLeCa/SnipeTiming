@@ -1,0 +1,8 @@
+<Project>
+  <!-- Build with the 64-bit-hosted MSVC tools. The default 32-bit-hosted compiler
+       and linker can run out of address space on larger plugins (whole-program
+       optimisation), which shows up as internal compiler errors. -->
+  <PropertyGroup>
+    <PreferredToolArchitecture>x64</PreferredToolArchitecture>
+  </PropertyGroup>
+</Project>
