@@ -1,6 +1,6 @@
 # Snipe Timing
 
-Current version: **2.1.0**
+Current version: **2.2.0**
 
 Requires POEFixer with **Plugin SDK v6** (current builds; older hosts show a
 notice instead of loading it).
@@ -21,6 +21,13 @@ No calibration, no learned delays, no inputs of its own besides the release.
 - **Follows attack speed in real time.** While the channel runs, every frame's
   attack time is integrated into the progress. A chill, a curse or a buff that
   changes the rate mid-channel moves the release with the animation.
+- **Honours window-shortening supports.** Window of Opportunity and anything
+  else that changes the perfect window is read from the skill's own evaluated
+  window (stat `18979`), so the release moves to the shorter window instead of
+  being early.
+- **A quick second shot is not dropped.** The re-arm window is 150 ms, and a
+  fresh `SnipeChannel` while the bound key is down arms the shot even if the
+  press itself fell between two frames.
 - **Confirms the result.** After the release the game plays
   `SnipeChannelEndPerfect` for a perfect shot or `SnipeChannelEnd` for a miss.
   The in-game pill shows **PERFECT** / **MISS**, and the diagnostics card keeps
@@ -61,6 +68,13 @@ channel.
 
 The stat ids live in `config/settings.json`; if a patch moves them, one probe
 run finds the new ones and editing the JSON is enough.
+
+Supports can shrink the window. The game publishes the base window
+(`18370` = 300 ms) and the value it actually uses after supports
+(`18979`): Window of Opportunity reports 195 ms, a 35% shorter window. The
+plugin scales the window it aims at by that live ratio (`195 / 300 = 65%`), so
+the release moves from 1618 ms to 1699 ms with the support socketed. The same
+value updates if a future support changes the window differently.
 
 A probe run against the 2.0.0 build (15 releases, key-down anchoring) produced
 14 confirmed perfect shots, 0 misses and 1 aborted on a focus change.
@@ -104,6 +118,8 @@ The tab exposes the values you normally touch; everything below is also in
 | `statIdChannelPct` | 20314 | Channel end as % of attack time. |
 | `statIdMinChannelMs` | 17909 | Minimum channel time. |
 | `statIdWindowMs` | 18370 | Perfect timing window base. |
+| `statIdWindowEffectiveMs` | 18979 | Window after supports (Window of Opportunity: 195). |
+| `statIdWindowLessPct` | 18978 | Window "less" percentage, used if the effective value is absent. |
 | `statIdWindowPct` | 0 | Percentage window, if the game has one. |
 
 ### Tuning
@@ -166,6 +182,10 @@ GitHub Actions builds every push and attaches the zip to a published release
 - **The pill stays on WAIT** - the channel animation is not being matched. The
   search text defaults to `snipe`; use **Use current animation** while the
   skill is charging to capture the exact name.
+- **A support shortens the window** - nothing to configure: the timing card
+  shows `Window live: 195 ms of 300 base (scale 65%)` while it is socketed.
+  If a future support changes it and the numbers do not move, enable the probe
+  and send one shot; the new stat id goes into `statIdWindowEffectiveMs`.
 - **A new charge starts after the release** - keep **Block keyboard auto-repeat**
   on for keyboard binds, or bind Snipe to a mouse button.
 - **After a game patch** - enable the probe, make a few shots, and re-map the
@@ -192,6 +212,11 @@ Licensed under the GNU General Public License v3.0 - see [LICENSE](LICENSE).
   считается от его собственного начала.
 - Во время канала скорость атаки читается каждый кадр: chill, проклятие или бафф,
   изменившие её посреди канала, сдвигают отпускание вместе с анимацией.
+- Окно читается после саппортов (стат `18979`): с Window of Opportunity окно
+  195 мс вместо 300, отпускание сдвигается в укороченное окно.
+- Быстрое повторное нажатие не теряется: перевзвод 150 мс, а новый
+  `SnipeChannel` при зажатой клавише взводит выстрел, даже если фронт нажатия
+  не попал в кадр.
 - После каждого выстрела игра показывает `SnipeChannelEndPerfect` или
   `SnipeChannelEnd`; плагин выводит **PERFECT** / **MISS** и ведёт счётчики.
 - Если канал не начался, оборвался или игра потеряла фокус, ничего не

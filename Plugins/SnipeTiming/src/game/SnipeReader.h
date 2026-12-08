@@ -50,6 +50,8 @@ struct SnipeSnapshot {
     int minChannelMs = 300;
     int windowPct = 0;
     int windowMs = 300;
+    int windowEffectiveMs = 0;    // live window after supports (stat statIdWindowEffectiveMs)
+    int windowScalePermille = 1000; // effective / base; 650 = the window is 35% shorter
 
     // First value for a stat id (set 0 preferred), 0 when absent.
     int StatValue(int statId) const;

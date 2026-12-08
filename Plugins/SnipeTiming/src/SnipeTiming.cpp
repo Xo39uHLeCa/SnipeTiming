@@ -218,7 +218,8 @@ void SnipeTimingPlugin::OnFrame() {
     }
 
     m_timing = ComputeTiming(m_settings, m_snipe.attackMs, m_snipe.channelPct,
-                             m_snipe.minChannelMs, m_snipe.windowPct, m_snipe.windowMs);
+                             m_snipe.minChannelMs, m_snipe.windowPct, m_snipe.windowMs,
+                             m_snipe.windowScalePermille);
 
     const bool stable = StableGates();
     const bool snipeOk = !m_settings.requireSnipe || m_snipe.found;
@@ -254,6 +255,7 @@ void SnipeTimingPlugin::OnFrame() {
     input.windowMs = m_snipe.windowMs;
     input.offsetMs = m_settings.offsetMs;
     input.fixedHoldMs = m_settings.fixedHoldMs;
+    input.windowScalePermille = m_snipe.windowScalePermille;
 
     const TickResult result = m_timer.Tick(input);
     const Phase phase = m_timer.GetPhase();

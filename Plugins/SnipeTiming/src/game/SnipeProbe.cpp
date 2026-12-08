@@ -50,7 +50,9 @@ bool SnipeProbe::Start(const std::filesystem::path& pluginDir) {
              "attack_ms,release_ms,channel_pct,min_channel_ms,window_pct,window_ms,"
              "anim,anim_id,anim_match,flags,using_ability,"
              "charge_ms,units_permille,anchor_attack,abort,"
+             "window_eff_ms,window_scale,"
              "stats\n";
+    m_out.flush();
     return true;
 }
 
@@ -83,10 +85,12 @@ void SnipeProbe::Row(uint64_t nowMs, uint64_t relMs, const SnipeSnapshot& s,
           << Sanitize(s.animation) << ',' << s.animationId << ','
           << (s.chargeAnim ? 1 : 0) << ',' << s.actionFlags << ','
           << (s.usingAbility ? 1 : 0) << ',' << chargeMs << ',' << unitsPermille << ','
-          << anchorAttack << ',' << (abort ? abort : "") << ',' << stats.str() << '\n';
+          << anchorAttack << ',' << (abort ? abort : "") << ','
+          << s.windowEffectiveMs << ',' << s.windowScalePermille << ','
+          << stats.str() << '\n';
 
     ++m_rows;
-    if (m_rows % 64 == 0) m_out.flush();
+    if (m_rows % 16 == 0 || (event && *event) || (abort && *abort)) m_out.flush();
 }
 
 }  // namespace SnipeTiming::Game

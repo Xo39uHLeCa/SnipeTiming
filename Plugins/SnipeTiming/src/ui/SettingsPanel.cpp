@@ -173,6 +173,15 @@ void SnipeTimingPlugin::DrawTimingCard() {
                         "Сейчас: атака %d мс, канал %d мс, окно %d мс, отпускание %d мс"),
                       m_timing.attackMs, m_timing.channelMs, m_timing.windowMs, m_timing.releaseMs);
         ImGui::TextUnformatted(line);
+        if (m_snipe.windowScalePermille != 1000) {
+            char windowLine[256];
+            std::snprintf(windowLine, sizeof(windowLine),
+                          T("Supports shorten the window: %d ms live (%d of %d base, %d%%)",
+                            "Саппорты сокращают окно: %d мс сейчас (%d из %d базы, %d%%)"),
+                          m_timing.windowMs, m_snipe.windowEffectiveMs, m_snipe.windowMs,
+                          m_snipe.windowScalePermille / 10);
+            ImGui::TextUnformatted(windowLine);
+        }
         if (!m_timing.fromSkill)
             PluginUi::Hint(T("The game did not evaluate an attack time: the fixed hold is used.",
                              "Игра не рассчитала время атаки: используется фиксированное удержание."));
@@ -354,6 +363,9 @@ void SnipeTimingPlugin::DrawDiagnosticsCard() {
         ImGui::Text(T("Attack: %d ms    attacks/s x100: %d    channel: %d ms    window: %d ms",
                       "Атака: %d мс    атак/с x100: %d    канал: %d мс    окно: %d мс"),
                     m_snipe.attackMs, m_snipe.apsX100, m_timing.channelMs, m_timing.windowMs);
+        ImGui::Text(T("Window live: %d ms of %d base (scale %d%%)",
+                      "Окно live: %d мс из %d базы (множитель %d%%)"),
+                    m_snipe.windowEffectiveMs, m_snipe.windowMs, m_snipe.windowScalePermille / 10);
     }
     ImGui::Text(T("Using ability: %s    charge animation: %s",
                   "Использует способность: %s    анимация заряда: %s"),

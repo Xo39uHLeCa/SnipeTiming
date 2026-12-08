@@ -29,7 +29,10 @@ int WindowMsFor(int attackMs, int windowPct, int windowMs);
 int ReleaseMsFor(int channelMs, int windowMs, int offsetMs);
 
 // input values already resolved by Game::Read (stat or configured fallback).
+// windowScalePermille scales the window for supports that shorten it
+// (Window of Opportunity: 650 = 35% shorter); 1000 leaves it alone.
 SkillTiming ComputeTiming(const Settings& settings, int attackMs, int channelPct,
-                          int minChannelMs, int windowPct, int windowMs);
+                          int minChannelMs, int windowPct, int windowMs,
+                          int windowScalePermille = 1000);
 
 }  // namespace SnipeTiming

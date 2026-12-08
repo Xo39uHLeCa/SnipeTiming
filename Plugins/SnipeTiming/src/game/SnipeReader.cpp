@@ -142,6 +142,23 @@ SnipeSnapshot Read(const PluginSDK::Context* ctx, const Settings& settings) {
     const int liveWindowMs = out.StatValue(settings.statIdWindowMs);
     if (liveWindowMs > 0) out.windowMs = liveWindowMs;
 
+    // Supports such as Window of Opportunity shorten the perfect window. The
+    // game publishes both the base and the value it actually uses, so the
+    // window the plugin aims at is scaled by the live ratio. If only the "less"
+    // percentage is present, that is used instead.
+    const int effectiveWindow = out.StatValue(settings.statIdWindowEffectiveMs);
+    out.windowEffectiveMs = effectiveWindow;
+    if (effectiveWindow > 0 && liveWindowMs > 0) {
+        const long long scale = static_cast<long long>(effectiveWindow) * 1000 / liveWindowMs;
+        out.windowScalePermille = static_cast<int>((std::max)(200LL, (std::min)(4000LL, scale)));
+    } else {
+        const int lessPct = out.StatValue(settings.statIdWindowLessPct);
+        if (lessPct != 0) {
+            const long long scale = 1000 + static_cast<long long>(lessPct) * 10;
+            out.windowScalePermille = static_cast<int>((std::max)(200LL, (std::min)(4000LL, scale)));
+        }
+    }
+
     return out;
 }
 

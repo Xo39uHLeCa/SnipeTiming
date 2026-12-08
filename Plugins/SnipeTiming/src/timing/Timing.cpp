@@ -33,7 +33,8 @@ int ReleaseMsFor(int channelMs, int windowMs, int offsetMs) {
 }
 
 SkillTiming ComputeTiming(const Settings& settings, int attackMs, int channelPct,
-                          int minChannelMs, int windowPct, int windowMs) {
+                          int minChannelMs, int windowPct, int windowMs,
+                          int windowScalePermille) {
     SkillTiming out;
 
     if (attackMs <= 0) {
@@ -52,6 +53,10 @@ SkillTiming ComputeTiming(const Settings& settings, int attackMs, int channelPct
     const int wpct = windowPct > 0 ? windowPct : settings.windowPct;
     const int flat = windowMs > 0 ? windowMs : settings.windowMs;
     out.windowMs = ClampInt(WindowMsFor(attackMs, wpct, flat), 0, out.channelMs);
+    if (windowScalePermille > 0 && windowScalePermille != 1000) {
+        const long long scaled = static_cast<long long>(out.windowMs) * windowScalePermille / 1000;
+        out.windowMs = ClampInt(static_cast<int>(scaled), 0, out.channelMs);
+    }
 
     out.releaseMs = ReleaseMsFor(out.channelMs, out.windowMs, settings.offsetMs);
     return out;

@@ -49,6 +49,7 @@ struct TickInput {
     int  windowMs = 300;        // flat window length
     int  offsetMs = 0;          // fine tune, applied last
     int  fixedHoldMs = 1700;    // used only when the game has no attack time
+    int  windowScalePermille = 1000; // supports that shorten the window (650 = -35%)
 };
 
 struct TickResult {
@@ -77,6 +78,7 @@ public:
     int ProgressPermille(uint64_t nowMs) const; // -1 when not charging
 
 private:
+    void StartHold(uint64_t nowMs, uint64_t detectDt, const TickInput& in);
     void BeginCharge(uint64_t nowMs, const TickInput& in, bool alreadyCharging, uint64_t detectDt);
     void Release(uint64_t nowMs);
     void Abort(AbortReason why);
@@ -90,6 +92,7 @@ private:
     bool m_chargeSeen = false;
     bool m_skipIntegrate = false;
     bool m_injectPending = false;
+    bool m_prevCharge = false;
 
     uint64_t m_pressAt = 0;
     uint64_t m_chargeAt = 0;
@@ -97,6 +100,7 @@ private:
     uint64_t m_upSince = 0;
     uint64_t m_cooldownUntil = 0;
     uint64_t m_lastChargeSeenAt = 0;
+    uint64_t m_releaseAt = 0;
 
     int m_anchorAttack = 0;
     int m_anchorChannel = 0;

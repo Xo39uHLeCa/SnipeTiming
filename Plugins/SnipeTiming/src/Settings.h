@@ -51,6 +51,8 @@ struct Settings {
     int statIdChannelPct = 20314;     // channel_end_duration_as_%_of_attack_time
     int statIdMinChannelMs = 17909;   // base_minimum_channel_time_ms
     int statIdWindowMs = 18370;       // perfect_strike_timing_window_base_ms
+    int statIdWindowEffectiveMs = 18979; // live window after supports (Window of Opportunity)
+    int statIdWindowLessPct = 18978;  // window "less" percentage the game applies, if present
     int statIdWindowPct = 0;          // window as % of attack time, if present
 
     bool Load(const std::filesystem::path& pluginDir);

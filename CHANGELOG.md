@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.2.0 - 2026-12-09
+
+- Supports that shorten the perfect window are honoured: the live window value
+  (stat `18979`, 195 ms with Window of Opportunity against the 300 ms base) is
+  read every frame and the release moves into the shorter window.
+- A quick second shot is no longer dropped: the re-arm window went from 600 ms
+  to 150 ms, and a fresh `SnipeChannel` while the bound key is down arms the
+  shot even if the press edge fell between two frames.
+- The probe flushes every row with an event and every 16 rows, and records the
+  live window and its scale.
+- New settings: `statIdWindowEffectiveMs` (18979) and `statIdWindowLessPct`
+  (18978).
+
 ## 2.1.0 - 2026-12-09
 
 - The clock now starts at the first `SnipeChannel` frame instead of the key

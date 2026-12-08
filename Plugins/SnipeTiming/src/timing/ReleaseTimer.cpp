@@ -8,8 +8,9 @@ namespace SnipeTiming {
 
 namespace {
 
-constexpr uint64_t kStableUpMs = 220;       // ignore key repeat after an injected release
-constexpr uint64_t kRearmCooldownMs = 600;
+constexpr uint64_t kStableUpMs = 60;        // ignore key repeat after an injected release
+constexpr uint64_t kRearmCooldownMs = 150;  // a fresh press may follow the shot quickly
+constexpr uint64_t kAutoArmGapMs = 120;     // a new channel arms even if its press was missed
 constexpr uint64_t kGateGraceMs = 120;      // a frame of state lag at the start of a press
 constexpr uint64_t kArmGraceMs = 250;       // the game may be a frame behind when arming
 constexpr uint64_t kWaitForChargeMs = 2500; // a queued Snipe starts after the previous action
@@ -29,12 +30,14 @@ void ReleaseTimer::Reset() {
     m_chargeSeen = false;
     m_skipIntegrate = false;
     m_injectPending = false;
+    m_prevCharge = false;
     m_pressAt = 0;
     m_chargeAt = 0;
     m_lastTickAt = 0;
     m_upSince = 0;
     m_cooldownUntil = 0;
     m_lastChargeSeenAt = 0;
+    m_releaseAt = 0;
     m_anchorAttack = 0;
     m_anchorChannel = 0;
     m_anchorRelease = 0;
@@ -77,7 +80,9 @@ void ReleaseTimer::BeginCharge(uint64_t now, const TickInput& in, bool alreadyCh
     if (in.attackMs > 0) {
         m_anchorAttack = in.attackMs;
         m_anchorChannel = ChannelMsFor(in.attackMs, in.channelPct, in.minChannelMs);
-        const int window = (std::min)(WindowMsFor(in.attackMs, in.windowPct, in.windowMs), m_anchorChannel);
+        int window = (std::min)(WindowMsFor(in.attackMs, in.windowPct, in.windowMs), m_anchorChannel);
+        if (in.windowScalePermille > 0 && in.windowScalePermille != 1000)
+            window = (std::min)(window * in.windowScalePermille / 1000, m_anchorChannel);
         m_anchorRelease = ReleaseMsFor(m_anchorChannel, window, in.offsetMs);
         m_requiredUnits = static_cast<double>(m_anchorRelease) / static_cast<double>(m_anchorAttack);
         m_rate = 1.0 / static_cast<double>(m_anchorAttack);
@@ -91,6 +96,7 @@ void ReleaseTimer::Release(uint64_t now) {
     m_phase = Phase::Released;
     m_waitUp = true;
     m_injectPending = true;
+    m_releaseAt = now;
     m_cooldownUntil = now + kRearmCooldownMs;
     if (m_requiredUnits > 0.0) m_units = m_requiredUnits;
 }
@@ -98,6 +104,26 @@ void ReleaseTimer::Release(uint64_t now) {
 void ReleaseTimer::Abort(AbortReason why) {
     m_phase = Phase::Aborted;
     m_abort = why;
+}
+
+void ReleaseTimer::StartHold(uint64_t now, uint64_t dt, const TickInput& in) {
+    m_phase = Phase::Waiting;
+    m_abort = AbortReason::None;
+    // The press happened between the previous tick and this one: take the
+    // middle of that interval, which is the unbiased estimate.
+    m_pressAt = dt > 0 ? now - dt / 2 : now;
+    m_chargeAt = 0;
+    m_pressGate = in.armable;
+    m_chargeSeen = false;
+    m_skipIntegrate = false;
+    m_lastChargeSeenAt = 0;
+    m_anchorAttack = 0;
+    m_anchorChannel = 0;
+    m_anchorRelease = 0;
+    m_fixedTarget = 0;
+    m_units = 0.0;
+    m_requiredUnits = 0.0;
+    m_rate = 0.0;
 }
 
 TickResult ReleaseTimer::Tick(const TickInput& in) {
@@ -113,6 +139,7 @@ TickResult ReleaseTimer::Tick(const TickInput& in) {
     if (!m_primed) {
         m_primed = true;
         m_prevDown = in.keyDown;
+        m_prevCharge = in.chargeStart;
         return out;
     }
 
@@ -129,27 +156,25 @@ TickResult ReleaseTimer::Tick(const TickInput& in) {
     const bool pressed = in.keyDown && !m_prevDown && ready;
 
     if (pressed) {
-        m_phase = Phase::Waiting;
-        m_abort = AbortReason::None;
-        // The press happened between the previous tick and this one: take the
-        // middle of that interval, which is the unbiased estimate.
-        m_pressAt = dt > 0 ? now - dt / 2 : now;
-        m_chargeAt = 0;
-        m_pressGate = in.armable;
-        m_chargeSeen = false;
-        m_skipIntegrate = false;
-        m_lastChargeSeenAt = 0;
-        m_anchorAttack = 0;
-        m_anchorChannel = 0;
-        m_anchorRelease = 0;
-        m_fixedTarget = 0;
-        m_units = 0.0;
-        m_requiredUnits = 0.0;
-        m_rate = 0.0;
+        StartHold(now, dt, in);
         if (in.chargeStart) {
             BeginCharge(now, in, true, dt);
             out.chargeStarted = true;
         }
+    }
+
+    // The game can begin the channel from a press the timer never accepted: a
+    // press inside the re-arm window, or a hold whose down edge fell between two
+    // ticks. A fresh SnipeChannel while the bound key is down is a press, so the
+    // hold starts from the animation instead of being dropped.
+    const bool chargeEdge = in.chargeStart && !m_prevCharge;
+    if (!pressed && chargeEdge && in.keyDown && in.autoRelease && in.canFire &&
+        (m_phase == Phase::Idle || m_phase == Phase::Released) &&
+        (m_releaseAt == 0 || now - m_releaseAt >= kAutoArmGapMs)) {
+        StartHold(now, dt, in);
+        m_pressGate = true;
+        BeginCharge(now, in, true, dt);
+        out.chargeStarted = true;
     }
 
     if (m_phase == Phase::Waiting) {
@@ -198,7 +223,9 @@ TickResult ReleaseTimer::Tick(const TickInput& in) {
             if (m_anchorAttack <= 0 && in.attackMs > 0) {
                 m_anchorAttack = in.attackMs;
                 m_anchorChannel = ChannelMsFor(in.attackMs, in.channelPct, in.minChannelMs);
-                const int window = (std::min)(WindowMsFor(in.attackMs, in.windowPct, in.windowMs), m_anchorChannel);
+                int window = (std::min)(WindowMsFor(in.attackMs, in.windowPct, in.windowMs), m_anchorChannel);
+                if (in.windowScalePermille > 0 && in.windowScalePermille != 1000)
+                    window = (std::min)(window * in.windowScalePermille / 1000, m_anchorChannel);
                 m_anchorRelease = ReleaseMsFor(m_anchorChannel, window, in.offsetMs);
                 m_requiredUnits = static_cast<double>(m_anchorRelease) / static_cast<double>(m_anchorAttack);
                 m_rate = 1.0 / static_cast<double>(m_anchorAttack);
@@ -239,6 +266,7 @@ TickResult ReleaseTimer::Tick(const TickInput& in) {
     }
 
     m_prevDown = in.keyDown;
+    m_prevCharge = in.chargeStart;
 
     if (m_injectPending) {
         m_injectPending = false;

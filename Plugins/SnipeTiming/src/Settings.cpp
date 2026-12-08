@@ -55,6 +55,8 @@ bool Settings::Load(const std::filesystem::path& pluginDir) {
         statIdChannelPct = ClampInt(j.value("statIdChannelPct", statIdChannelPct), 0, 100000);
         statIdMinChannelMs = ClampInt(j.value("statIdMinChannelMs", statIdMinChannelMs), 0, 100000);
         statIdWindowMs = ClampInt(j.value("statIdWindowMs", statIdWindowMs), 0, 100000);
+        statIdWindowEffectiveMs = ClampInt(j.value("statIdWindowEffectiveMs", statIdWindowEffectiveMs), 0, 100000);
+        statIdWindowLessPct = ClampInt(j.value("statIdWindowLessPct", statIdWindowLessPct), 0, 100000);
         statIdWindowPct = ClampInt(j.value("statIdWindowPct", statIdWindowPct), 0, 100000);
 
         // v4: the clock now starts at the charge animation and follows the live
@@ -103,6 +105,8 @@ bool Settings::Save(const std::filesystem::path& pluginDir) const {
     j["statIdChannelPct"] = statIdChannelPct;
     j["statIdMinChannelMs"] = statIdMinChannelMs;
     j["statIdWindowMs"] = statIdWindowMs;
+    j["statIdWindowEffectiveMs"] = statIdWindowEffectiveMs;
+    j["statIdWindowLessPct"] = statIdWindowLessPct;
     j["statIdWindowPct"] = statIdWindowPct;
 
     const std::filesystem::path tmp = file.string() + ".tmp";
