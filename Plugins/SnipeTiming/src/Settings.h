@@ -30,6 +30,7 @@ struct Settings {
     int windowPct = 33;               // window as % of attack time (channel end - attack)
     int windowMs = 300;               // flat window when windowPct is 0 (Snipe data: 300)
     int fixedHoldMs = 1700;           // used only when no live attack time exists
+    int releasePct = 40;              // where inside the window the release goes (0 = open, 50 = middle, 100 = end)
     int offsetMs = 0;                 // fine tune, applied last
 
     // ---- Live tracking -----------------------------------------------------

@@ -83,7 +83,7 @@ void ReleaseTimer::BeginCharge(uint64_t now, const TickInput& in, bool alreadyCh
         int window = (std::min)(WindowMsFor(in.attackMs, in.windowPct, in.windowMs), m_anchorChannel);
         if (in.windowScalePermille > 0 && in.windowScalePermille != 1000)
             window = (std::min)(window * in.windowScalePermille / 1000, m_anchorChannel);
-        m_anchorRelease = ReleaseMsFor(m_anchorChannel, window, in.offsetMs);
+        m_anchorRelease = ReleaseMsFor(m_anchorChannel, window, in.offsetMs, in.releasePct);
         m_requiredUnits = static_cast<double>(m_anchorRelease) / static_cast<double>(m_anchorAttack);
         m_rate = 1.0 / static_cast<double>(m_anchorAttack);
         m_units = static_cast<double>(now - m_chargeAt) * m_rate;
@@ -226,7 +226,7 @@ TickResult ReleaseTimer::Tick(const TickInput& in) {
                 int window = (std::min)(WindowMsFor(in.attackMs, in.windowPct, in.windowMs), m_anchorChannel);
                 if (in.windowScalePermille > 0 && in.windowScalePermille != 1000)
                     window = (std::min)(window * in.windowScalePermille / 1000, m_anchorChannel);
-                m_anchorRelease = ReleaseMsFor(m_anchorChannel, window, in.offsetMs);
+                m_anchorRelease = ReleaseMsFor(m_anchorChannel, window, in.offsetMs, in.releasePct);
                 m_requiredUnits = static_cast<double>(m_anchorRelease) / static_cast<double>(m_anchorAttack);
                 m_rate = 1.0 / static_cast<double>(m_anchorAttack);
                 m_units = static_cast<double>(elapsed) * m_rate;

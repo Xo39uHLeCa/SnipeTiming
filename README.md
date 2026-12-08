@@ -1,6 +1,6 @@
 # Snipe Timing
 
-Current version: **2.2.0**
+Current version: **2.3.0**
 
 Requires POEFixer with **Plugin SDK v6** (current builds; older hosts show a
 notice instead of loading it).
@@ -54,10 +54,11 @@ evaluated skill stats:
 | Perfect timing window, base | `18370` | 300 ms |
 
 The perfect window is the last third of the channel:
-`[attack time ... 133% of attack time]`. The plugin releases in the middle of
-it, which leaves margin on both edges for input and frame jitter: with the
+`[attack time ... 133% of attack time]`. The plugin places the release inside
+it with **Release in window, %**: 0 is the moment the window opens, 50 the
+middle, 100 the channel end. The default is 40, just before the middle: with the
 1389 ms attack time above, the channel ends at 1847 ms and the release goes out
-at 1618 ms **from the first animation frame**.
+at 1573 ms **from the first animation frame** (50 would be 1618).
 
 While the channel plays, the plugin keeps the release moment as a fraction of
 the channel and advances it with the live attack time. Doubling the attack time
@@ -107,6 +108,7 @@ The tab exposes the values you normally touch; everything below is also in
 | `windowPct` | 33 | Perfect window as % of attack time (`0` = use `windowMs`). |
 | `windowMs` | 300 | Flat perfect window when `windowPct` is 0. |
 | `fixedHoldMs` | 1700 | Only when the game has not evaluated an attack time. |
+| `releasePct` | 40 | Position inside the window: 0 open, 50 middle, 100 channel end. |
 | `offsetMs` | 0 | Fine tune: positive = later, negative = earlier. |
 | `requireSnipe` | true | Act only while the Snipe skill is on the player. |
 | `chargeAnim` | snipe | Case-insensitive text matched against the skill and animation names. |
@@ -124,7 +126,10 @@ The tab exposes the values you normally touch; everything below is also in
 
 ### Tuning
 
-- Release slightly early or late: change **Fine tune** first.
+- The release sits at 40% of the window by default. Lower **Release in window, %**
+  to lift the release earlier (the pill and the diagnostics show the moment);
+  if the pill starts showing **MISS**, raise it by 5-10. **Fine tune** shifts it
+  by milliseconds and is applied last.
 - If Snipe was queued behind another action and the release came too early,
   check that **Start at the charge animation** is on. The pill shows **WAIT**
   while the key is held and the channel has not begun yet.
@@ -178,7 +183,8 @@ GitHub Actions builds every push and attaches the zip to a published release
   the foreground, and the Snipe skill on the player. The diagnostics card shows
   each gate and the abort reason.
 - **Released early / late** - check the live numbers in diagnostics; adjust
-  **Fine tune**, or the channel/window percentages if the game changed them.
+  **Release in window, %** first, then **Fine tune**, or the channel/window
+  percentages if the game changed them.
 - **The pill stays on WAIT** - the channel animation is not being matched. The
   search text defaults to `snipe`; use **Use current animation** while the
   skill is charging to capture the exact name.
@@ -232,8 +238,9 @@ Licensed under the GNU General Public License v3.0 - see [LICENSE](LICENSE).
 
 ### Настройки
 
-Основное — на вкладке плагина: клавиша, **Fine tune**, **Start at the charge
-animation**, **Follow live attack speed**, фильтры, индикатор, проба.
+Основное — на вкладке плагина: клавиша, **Release in window, %** (по умолчанию
+40 — чуть раньше середины окна), **Fine tune**, **Start at the charge animation**,
+**Follow live attack speed**, фильтры, индикатор, проба.
 Всё лежит в `Plugins\SnipeTiming\config\settings.json` и правится текстом.
 
 ### Сборка

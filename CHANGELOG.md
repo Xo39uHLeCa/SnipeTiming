@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.3.0 - 2026-12-09
+
+- New **Release in window, %** setting: 0 releases when the perfect window
+  opens, 50 in the middle, 100 at the channel end. The default is 40, which
+  moves the release ~45 ms earlier than the old middle position (1573 ms
+  instead of 1618 ms at a 1389 ms attack time).
+- The position is a share of the window, so it stays correct when Window of
+  Opportunity or another support changes the window length.
+- `releasePct` added to `config/settings.json`.
+
 ## 2.2.0 - 2026-12-09
 
 - Supports that shorten the perfect window are honoured: the live window value

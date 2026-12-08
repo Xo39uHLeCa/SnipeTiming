@@ -50,6 +50,7 @@ struct TickInput {
     int  offsetMs = 0;          // fine tune, applied last
     int  fixedHoldMs = 1700;    // used only when the game has no attack time
     int  windowScalePermille = 1000; // supports that shorten the window (650 = -35%)
+    int  releasePct = 50;       // position inside the window: 0 open, 50 middle, 100 end
 };
 
 struct TickResult {

@@ -37,6 +37,7 @@ bool Settings::Load(const std::filesystem::path& pluginDir) {
         windowPct = ClampInt(j.value("windowPct", windowPct), 0, 100);
         windowMs = ClampInt(j.value("windowMs", windowMs), 0, 2000);
         fixedHoldMs = ClampInt(j.value("fixedHoldMs", fixedHoldMs), kHoldMinMs, kHoldMaxMs);
+        releasePct = ClampInt(j.value("releasePct", releasePct), 0, 100);
         offsetMs = ClampInt(j.value("offsetMs", offsetMs), kOffsetMinMs, kOffsetMaxMs);
 
         anchorCharge = j.value("anchorCharge", anchorCharge);
@@ -92,6 +93,7 @@ bool Settings::Save(const std::filesystem::path& pluginDir) const {
     j["windowPct"] = windowPct;
     j["windowMs"] = windowMs;
     j["fixedHoldMs"] = fixedHoldMs;
+    j["releasePct"] = releasePct;
     j["offsetMs"] = offsetMs;
     j["anchorCharge"] = anchorCharge;
     j["trackLive"] = trackLive;

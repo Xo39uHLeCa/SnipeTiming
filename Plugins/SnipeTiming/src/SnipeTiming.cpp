@@ -256,6 +256,7 @@ void SnipeTimingPlugin::OnFrame() {
     input.offsetMs = m_settings.offsetMs;
     input.fixedHoldMs = m_settings.fixedHoldMs;
     input.windowScalePermille = m_snipe.windowScalePermille;
+    input.releasePct = m_settings.releasePct;
 
     const TickResult result = m_timer.Tick(input);
     const Phase phase = m_timer.GetPhase();

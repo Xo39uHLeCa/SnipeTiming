@@ -27,14 +27,18 @@ int WindowMsFor(int attackMs, int windowPct, int windowMs) {
     return ClampInt(windowMs, 0, 3000);
 }
 
-int ReleaseMsFor(int channelMs, int windowMs, int offsetMs) {
-    const int release = channelMs - windowMs / 2 + offsetMs;
+int ReleaseMsFor(int channelMs, int windowMs, int offsetMs, int releasePct) {
+    const int pct = ClampInt(releasePct, 0, 100);
+    // 50 reproduces the old "channel minus half the window" exactly; lower
+    // values move the release toward the moment the window opens.
+    const long long shift = static_cast<long long>(pct - 50) * windowMs / 100;
+    const int release = channelMs - windowMs / 2 + static_cast<int>(shift) + offsetMs;
     return ClampInt(release, kHoldMinMs, kHoldMaxMs);
 }
 
 SkillTiming ComputeTiming(const Settings& settings, int attackMs, int channelPct,
                           int minChannelMs, int windowPct, int windowMs,
-                          int windowScalePermille) {
+                          int windowScalePermille, int releasePct) {
     SkillTiming out;
 
     if (attackMs <= 0) {
@@ -58,7 +62,8 @@ SkillTiming ComputeTiming(const Settings& settings, int attackMs, int channelPct
         out.windowMs = ClampInt(static_cast<int>(scaled), 0, out.channelMs);
     }
 
-    out.releaseMs = ReleaseMsFor(out.channelMs, out.windowMs, settings.offsetMs);
+    const int positionPct = releasePct >= 0 ? releasePct : settings.releasePct;
+    out.releaseMs = ReleaseMsFor(out.channelMs, out.windowMs, settings.offsetMs, positionPct);
     return out;
 }
 

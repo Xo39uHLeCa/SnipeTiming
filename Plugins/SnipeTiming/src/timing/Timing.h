@@ -23,16 +23,16 @@ int ChannelMsFor(int attackMs, int channelPct, int minChannelMs);
 // otherwise the flat windowMs. 0 is allowed (release exactly at the channel end).
 int WindowMsFor(int attackMs, int windowPct, int windowMs);
 
-// Release moment inside the channel: channel end minus half the window, plus
-// the user offset. Half a window of margin on both edges survives a frame of
-// jitter, which is the whole point of aiming at the middle.
-int ReleaseMsFor(int channelMs, int windowMs, int offsetMs);
+// Release moment inside the window. releasePct places it: 0 = the moment the
+// window opens, 50 = the middle, 100 = the channel end. The user offset is
+// applied last. 50 keeps the validated mid-window behaviour.
+int ReleaseMsFor(int channelMs, int windowMs, int offsetMs, int releasePct = 50);
 
 // input values already resolved by Game::Read (stat or configured fallback).
 // windowScalePermille scales the window for supports that shorten it
 // (Window of Opportunity: 650 = 35% shorter); 1000 leaves it alone.
 SkillTiming ComputeTiming(const Settings& settings, int attackMs, int channelPct,
                           int minChannelMs, int windowPct, int windowMs,
-                          int windowScalePermille = 1000);
+                          int windowScalePermille = 1000, int releasePct = -1);
 
 }  // namespace SnipeTiming

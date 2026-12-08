@@ -215,9 +215,11 @@ void SnipeTimingPlugin::DrawTimingCard() {
     const char* minLabel = T("Minimum channel", "Минимальный канал");
     const char* windowPctLabel = T("Window, % of attack (0 = flat)", "Окно, % атаки (0 = фикс.)");
     const char* windowLabel = T("Flat window length", "Фикс. длина окна");
+    const char* positionLabel = T("Release in window, %", "Точка в окне, %");
     const char* offsetLabel = T("Fine tune", "Поправка");
     const char* fixedLabel = T("Fixed fallback", "Фикс. запасное");
-    const PluginUi::LabelColumn col({channelLabel, minLabel, windowPctLabel, windowLabel, offsetLabel, fixedLabel});
+    const PluginUi::LabelColumn col({channelLabel, minLabel, windowPctLabel, windowLabel,
+                                     positionLabel, offsetLabel, fixedLabel});
 
     if (PluginUi::SliderIntRow(col, channelLabel, "##channelPct", &m_settings.channelPct, 50, 400, "%d %%",
                                T("Channel length as a percentage of the skill's attack time.\n"
@@ -243,6 +245,15 @@ void SnipeTimingPlugin::DrawTimingCard() {
                                  "perfect_timing_window_base is 300 ms.",
                                  "Используется только когда процент окна выше равен 0. У Snipe\n"
                                  "perfect_timing_window_base — 300 мс."))) {
+        MarkDirty();
+    }
+    if (PluginUi::SliderIntRow(col, positionLabel, "##releasePct", &m_settings.releasePct, 0, 100, "%d %%",
+                               T("Where inside the perfect window the release goes: 0 is the moment the\n"
+                                 "window opens, 50 the middle, 100 the channel end. Lower values feel\n"
+                                 "earlier; if the pill starts showing MISS, raise it by 5-10.",
+                                 "Где внутри идеального окна происходит отпускание: 0 — момент открытия\n"
+                                 "окна, 50 — середина, 100 — конец канала. Меньше — раньше; если индикатор\n"
+                                 "начал показывать MISS, подними на 5-10."))) {
         MarkDirty();
     }
     if (PluginUi::SliderIntRow(col, offsetLabel, "##offset", &m_settings.offsetMs,
